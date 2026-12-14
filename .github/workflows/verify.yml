@@ -1,0 +1,21 @@
+name: Verify GoBank
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: self-hosted
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - shell: pwsh
+        run: ./verify.ps1
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: docker build -t gobank:local .

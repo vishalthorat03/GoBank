@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gobank
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gobank
+  template:
+    metadata:
+      labels:
+        app: gobank
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: gobank:local
+          imagePullPolicy: Never
+          envFrom:
+            - secretRef:
+                name: gobank
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+          readinessProbe:
+            tcpSocket:
+              port: 8090
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gobank
+spec:
+  selector:
+    app: gobank
+  ports:
+    - port: 8090

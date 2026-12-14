@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - ./migrations/001_ledger.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ./examples/seed.sql:/docker-entrypoint-initdb.d/02.sql:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  api:
+    build: .
+    environment:
+      TOKEN_ONE: ${TOKEN_ONE:?}
+      TOKEN_TWO: ${TOKEN_TWO:?}
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD:?}@db/postgres?sslmode=disable
+    ports: ["127.0.0.1::8090"]
+    depends_on:
+      db:
+        condition: service_healthy
+  check:
+    profiles: [test]
+    build:
+      context: .
+      target: build
+    environment:
+      TEST_DATABASE_URL: postgres://postgres:${DB_PASSWORD:?}@db/postgres?sslmode=disable
+      GOMAXPROCS: 4
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        go mod verify
+        go vet ./...
+        go test -race -cover -v ./...
+        go test -run '^$$' -bench Transfers -cpu 4 -benchmem -benchtime=500x -cpuprofile cpu.prof
+        go tool pprof -top -nodecount=5 cpu.prof
